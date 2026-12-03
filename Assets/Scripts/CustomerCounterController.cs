@@ -23,6 +23,7 @@ public class CustomerCounterController : MonoBehaviour
     [SerializeField] private Sprite lateDeliveryIcon;
     [SerializeField] private Sprite supernaturalInterferenceIcon;
     [SerializeField] private Sprite sadFace;
+
     [Header("Text")]
     [SerializeField] private TMP_Text dialogueText;
     [SerializeField] private TMP_Text budgetText;
@@ -41,15 +42,9 @@ public class CustomerCounterController : MonoBehaviour
     [SerializeField] private GameObject finishShiftButton;
 
     [Header("Customer Introduction")]
-
-    [SerializeField, Min(0f)]
-    private float dialogueDelay = 0.8f;
-
-    [SerializeField, Min(0f)]
-    private float itemsDelay = 0.6f;
-
-    [SerializeField, Min(0f)]
-    private float nextButtonDelay = 0.3f;
+    [SerializeField, Min(0f)] private float dialogueDelay = 0.8f;
+    [SerializeField, Min(0f)] private float itemsDelay = 0.6f;
+    [SerializeField, Min(0f)] private float nextButtonDelay = 0.3f;
 
     [Header("Expressions — Optional")]
     [SerializeField] private SpriteRenderer ghostFace;
@@ -70,11 +65,14 @@ public class CustomerCounterController : MonoBehaviour
     [SerializeField] private GameObject clockmakerEyepieceAccessory;
 
     [Header("Returning Locksmith")]
-    [SerializeField, TextArea(2, 5)]
-    private string[] locksmithPages;
+    [SerializeField, TextArea(2, 5)] private string[] locksmithPages;
+
     private bool showingLocksmith;
     private bool locksmithFinished;
-    private static string LocksmithSeenKey => SaveSlots.StoryKey("GraveyardShift.Story.LocksmithReturnSeen.v1");
+
+    private static string LocksmithSeenKey =>
+        SaveSlots.StoryKey(
+            "GraveyardShift.Story.LocksmithReturnSeen.v1");
 
     private OrderSession session;
     private Coroutine introduction;
@@ -103,16 +101,69 @@ public class CustomerCounterController : MonoBehaviour
         if (finishShiftButton != null)
             finishShiftButton.SetActive(false);
     }
+
+    private void Start()
+    {
+        if (!ReferencesAssigned())
+        {
+            enabled = false;
+            return;
+        }
+
+        session = OrderSession.GetOrCreate();
+
+        if (ShiftController.Instance != null &&
+            ShiftController.Instance.IsClosingResume)
+        {
+            FinishShift();
+            return;
+        }
+
+        // Allow direct testing of this scene.
+        if (!session.HasActiveOrder)
+            session.StartFirstOrder();
+
+        RefreshAccessories();
+        RefreshGiftPreviews();
+
+        budgetText.alignment = TextAlignmentOptions.Left;
+        budgetText.text = $"Budget: {session.Budget} glimmer";
+
+        if (session.ShipmentSent)
+        {
+            RefreshCounter();
+
+            TMP_Text nextButtonText =
+                finishShiftButton.GetComponentInChildren<TMP_Text>(true);
+
+            if (nextButtonText != null)
+            {
+                bool hasNext = ShiftController.Instance != null &&
+                    ShiftController.Instance.HasNextOrder;
+
+                nextButtonText.text = EndlessRun.IsActive
+                    ? (hasNext ? "Next Customer" : "Run Summary")
+                    : (hasNext ? "Next Customer" : "Finish Shift");
+            }
+        }
+        else
+        {
+            SetExpression(neutralFace);
+            introduction = StartCoroutine(ShowIntroduction());
+        }
+    }
+
     private void ShowExpandedResults(
-    string heading,
-    string details,
-    string costs,
-    string buttonLabel)
+        string heading,
+        string details,
+        string costs,
+        string buttonLabel)
     {
         dialoguePanel.SetActive(false);
         finishShiftButton.SetActive(false);
         acceptButton.SetActive(false);
         receiptPanel.SetActive(false);
+
         budgetText.text = "";
 
         resultsHeading.text = heading;
@@ -130,10 +181,12 @@ public class CustomerCounterController : MonoBehaviour
             resultsDetailsScroll.verticalNormalizedPosition = 1f;
         }
     }
+
     private void ShowOrderResult()
     {
         bool success = session.OrderSucceeded;
         bool damaged = session.DamagedItems.Count > 0;
+
         OrderDefinition order = session.CurrentOrder;
 
         bool late = order != null &&
@@ -143,7 +196,28 @@ public class CustomerCounterController : MonoBehaviour
             order.requiresWard && !session.UseWard;
 
         bool hasNext = ShiftController.Instance != null &&
-     ShiftController.Instance.HasNextOrder;
+            ShiftController.Instance.HasNextOrder;
+
+        string costs =
+            $"Box + padding: {session.BoxPrice + session.CushioningPrice}\n" +
+            $"Postage + services: {session.PostagePrice + session.ServicePrice}\n" +
+            $"<b>Total: {session.TotalPrice} / {session.Budget} glimmer</b>";
+
+        if (EndlessRun.IsActive)
+        {
+            costs += $"\n\nScore: {EndlessRun.Score}";
+
+            if (success)
+                costs += $" (+{EndlessRun.LastPoints})";
+
+            costs +=
+                $"\nStreak: {EndlessRun.Streak}" +
+                $"\nFailures: {EndlessRun.Failures} / {EndlessRun.FailureLimit}";
+        }
+
+        string buttonLabel = EndlessRun.IsActive
+            ? (hasNext ? "Next Customer" : "Run Summary")
+            : (hasNext ? "Next Customer" : "Finish Shift");
 
         ShowExpandedResults(
             success ? "Delivery Complete" : "Delivery Failed",
@@ -152,11 +226,9 @@ public class CustomerCounterController : MonoBehaviour
                 ? "Thank you!\n\nEverything arrived safely."
                 : session.ResultDescription,
 
-            $"Box + padding: {session.BoxPrice + session.CushioningPrice}\n" +
-            $"Postage + services: {session.PostagePrice + session.ServicePrice}\n" +
-            $"<b>Total: {session.TotalPrice} / {session.Budget} glimmer</b>",
+            costs,
 
-            hasNext ? "Next Customer" : "Finish Shift"
+            buttonLabel
         );
 
         SetExpression(
@@ -187,7 +259,7 @@ public class CustomerCounterController : MonoBehaviour
             resultIcon.gameObject.SetActive(true);
         }
 
-        // After delivery, show only the damaged gifts as result artwork.
+        // After delivery, show only damaged gifts as result artwork.
         displayItems.SetActive(damaged);
 
         for (int i = 0; i < giftPreviews.Length; i++)
@@ -222,6 +294,7 @@ public class CustomerCounterController : MonoBehaviour
             }
         }
     }
+
     private void RefreshAccessories()
     {
         string customer = session.CustomerName;
@@ -262,6 +335,7 @@ public class CustomerCounterController : MonoBehaviour
                 customer == "A Patient Clockmaker");
         }
     }
+
     private void RefreshGiftPreviews()
     {
         OrderDefinition order = session.CurrentOrder;
@@ -298,49 +372,6 @@ public class CustomerCounterController : MonoBehaviour
             }
         }
     }
-    private void Start()
-    {
-        if (!ReferencesAssigned())
-        {
-            enabled = false;
-            return;
-        }
-
-        session = OrderSession.GetOrCreate();
-        if (ShiftController.Instance != null && ShiftController.Instance.IsClosingResume)
-        {
-            FinishShift();
-            return;
-        }
-
-        // Allow direct testing of this scene.
-        if (!session.HasActiveOrder)
-            session.StartFirstOrder();
-        RefreshAccessories();
-        RefreshGiftPreviews();
-        budgetText.alignment = TextAlignmentOptions.Left;
-        budgetText.text = $"Budget: {session.Budget} glimmer";
-
-        if (session.ShipmentSent)
-        {
-            RefreshCounter();
-            TMP_Text nextButtonText =
-            finishShiftButton.GetComponentInChildren<TMP_Text>(true);
-
-            if (nextButtonText != null)
-            {
-                bool hasNext = ShiftController.Instance != null &&
-                    ShiftController.Instance.HasNextOrder;
-
-                nextButtonText.text = hasNext ? "Next Customer" : "Finish Shift";
-            }
-        }
-        else
-        {
-            SetExpression(neutralFace);
-            introduction = StartCoroutine(ShowIntroduction());
-        }
-    }
 
     private IEnumerator ShowIntroduction()
     {
@@ -349,7 +380,7 @@ public class CustomerCounterController : MonoBehaviour
         CustomerStoryUI storyUI =
             FindFirstObjectByType<CustomerStoryUI>();
 
-        if (storyUI != null)
+        if (storyUI != null && !EndlessRun.IsActive)
         {
             dialoguePanel.SetActive(false);
             acceptButton.SetActive(false);
@@ -358,7 +389,8 @@ public class CustomerCounterController : MonoBehaviour
         }
 
         dialogueText.text =
-                $"{session.CustomerName}\n\n{session.Request}";
+            $"{session.CustomerName}\n\n{session.Request}";
+
         dialoguePanel.SetActive(true);
 
         yield return new WaitForSeconds(itemsDelay);
@@ -389,6 +421,7 @@ public class CustomerCounterController : MonoBehaviour
         {
             dialogueText.text =
                 $"{session.CustomerName}\n\n{session.Request}";
+
             SetExpression(neutralFace);
             return;
         }
@@ -433,9 +466,12 @@ public class CustomerCounterController : MonoBehaviour
         {
             return;
         }
+
         if (ShiftController.Instance != null)
             ShiftController.Instance.RecordCurrentResult();
+
         GameSFX.Instance?.Result(session.OrderSucceeded);
+
         RefreshCounter();
     }
 
@@ -468,16 +504,16 @@ public class CustomerCounterController : MonoBehaviour
 
         GameObject[] accessories =
         {
-        scarfAccessory,
-        flowerAccessory,
-        glassesAccessory,
-        bakerHatAccessory,
-        stargazerShawlAccessory,
-        locksmithCoatAccessory,
-        routeKeeperCapAccessory,
-        letterWriterVeilAccessory,
-        clockmakerEyepieceAccessory
-    };
+            scarfAccessory,
+            flowerAccessory,
+            glassesAccessory,
+            bakerHatAccessory,
+            stargazerShawlAccessory,
+            locksmithCoatAccessory,
+            routeKeeperCapAccessory,
+            letterWriterVeilAccessory,
+            clockmakerEyepieceAccessory
+        };
 
         foreach (GameObject accessory in accessories)
         {
@@ -508,11 +544,12 @@ public class CustomerCounterController : MonoBehaviour
         if (locksmithCoatAccessory != null)
             locksmithCoatAccessory.SetActive(false);
     }
+
     public void FinishShift()
     {
         bool resumingClosing =
-        ShiftController.Instance != null &&
-        ShiftController.Instance.IsClosingResume;
+            ShiftController.Instance != null &&
+            ShiftController.Instance.IsClosingResume;
 
         if (PauseMenu.IsPaused ||
             session == null ||
@@ -526,6 +563,12 @@ public class CustomerCounterController : MonoBehaviour
         if (shift == null)
             return;
 
+        if (EndlessRun.IsActive)
+        {
+            FinishEndlessRun(shift);
+            return;
+        }
+
         if (showingLocksmith)
             return;
 
@@ -535,7 +578,9 @@ public class CustomerCounterController : MonoBehaviour
         {
             if (upgradeShop == null)
             {
-                Debug.LogError("Assign Upgrade Shop on CustomerCounterController.");
+                Debug.LogError(
+                    "Assign Upgrade Shop on CustomerCounterController.");
+
                 return;
             }
 
@@ -566,7 +611,6 @@ public class CustomerCounterController : MonoBehaviour
         }
 
         showingShiftSummary = true;
-
         displayItems.SetActive(false);
 
         if (resultIcon != null)
@@ -591,6 +635,63 @@ public class CustomerCounterController : MonoBehaviour
             shift.FailedOrders == 0 ? happyFace : sadFace);
     }
 
+    private void FinishEndlessRun(ShiftController shift)
+    {
+        if (showingShiftSummary)
+        {
+            if (!Application.CanStreamedLevelBeLoaded("MainMenu"))
+            {
+                Debug.LogError("MainMenu is missing from the build.");
+                return;
+            }
+
+            session.ClearOrder();
+            EndlessRun.Leave();
+
+            SceneManager.LoadScene("MainMenu");
+            return;
+        }
+
+        if (shift.HasNextOrder)
+        {
+            if (!Application.CanStreamedLevelBeLoaded("CustomerCounter"))
+            {
+                Debug.LogError(
+                    "CustomerCounter is missing from the build.");
+
+                return;
+            }
+
+            if (shift.StartNextOrder())
+                SceneManager.LoadScene("CustomerCounter");
+
+            return;
+        }
+
+        showingShiftSummary = true;
+        displayItems.SetActive(false);
+
+        if (resultIcon != null)
+            resultIcon.gameObject.SetActive(false);
+
+        ShowExpandedResults(
+            "Endless Shift Complete",
+
+            $"Orders completed: " +
+            $"{EndlessRun.Successes + EndlessRun.Failures}\n" +
+            $"Successful: {EndlessRun.Successes}\n" +
+            $"Failed: {EndlessRun.Failures}\n\n" +
+            "Three failed deliveries ended this run.",
+
+            $"<b>Final score: {EndlessRun.Score}</b>\n" +
+            $"Best score: {EndlessRun.BestScore}",
+
+            "Main Menu"
+        );
+
+        SetExpression(sadFace);
+    }
+
     private void OnDestroy()
     {
         if (introduction != null)
@@ -606,13 +707,19 @@ public class CustomerCounterController : MonoBehaviour
             receiptPanel == null ||
             displayItems == null ||
             acceptButton == null ||
-            finishShiftButton == null)
+            finishShiftButton == null ||
+            resultsPanel == null ||
+            resultsHeading == null ||
+            resultsDetails == null ||
+            resultsCosts == null ||
+            resultsContinueText == null ||
+            giftPreviews == null)
         {
             Debug.LogError(
-                "CustomerCounterController: assign all text, " +
-                "panel, display-items, and button fields.",
-                this
-            );
+                "CustomerCounterController: assign all required text, " +
+                "panels, gift previews, and button fields.",
+                this);
+
             return false;
         }
 
@@ -625,6 +732,7 @@ public class CustomerCounterController : MonoBehaviour
         PlayerPrefs.DeleteKey(LocksmithSeenKey);
         PlayerPrefs.Save();
 
-        Debug.Log("Locksmith return reset for the next playthrough.");
+        Debug.Log(
+            "Locksmith return reset for the next playthrough.");
     }
 }

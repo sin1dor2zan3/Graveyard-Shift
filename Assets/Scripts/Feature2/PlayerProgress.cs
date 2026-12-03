@@ -156,9 +156,9 @@ public static class PlayerProgress
         Data.successfulOrders + Data.failedOrders;
     public static int CurrentNight => CompletedShifts + 1;
 
-    public static bool HasLargerScoop => Data.largerScoop;
-    public static bool HasCheaperBoxes => Data.cheaperBoxes;
-    public static bool HasCheaperCushioning => Data.cheaperCushioning;
+    public static bool HasLargerScoop => !EndlessRun.IsActive && Data.largerScoop;
+    public static bool HasCheaperBoxes => !EndlessRun.IsActive && Data.cheaperBoxes;
+    public static bool HasCheaperCushioning => !EndlessRun.IsActive && Data.cheaperCushioning;
 
     public const int SuccessfulOrderPay = 5;
     public const int LargerScoopPrice = 10;

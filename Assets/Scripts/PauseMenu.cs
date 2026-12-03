@@ -141,6 +141,8 @@ public class PauseMenu : MonoBehaviour
 
         leavingScene = true;
 
+        EndlessRun.Leave();
+
         if (OrderSession.Instance != null)
             OrderSession.Instance.ClearOrder();
 

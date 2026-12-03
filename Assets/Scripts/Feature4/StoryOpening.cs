@@ -10,6 +10,13 @@ public class StoryOpening : MonoBehaviour
 
     private void Awake()
     {
+        if (EndlessRun.IsActive)
+        {
+            if (storyOverlay != null)
+                storyOverlay.SetActive(false);
+
+            return;
+        }
         if (storyOverlay != null)
         {
             storyOverlay.SetActive(

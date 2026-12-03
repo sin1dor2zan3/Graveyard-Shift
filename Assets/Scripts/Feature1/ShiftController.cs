@@ -21,8 +21,13 @@ public class ShiftController : MonoBehaviour
     private int currentCustomerSet;
     public bool IsClosingResume { get; private set; }
     public int CurrentOrderNumber => currentIndex + 1;
-    public int OrderCount => shiftOrders != null ? shiftOrders.Length : 0; public bool HasNextOrder => currentIndex + 1 < OrderCount;
+    public int OrderCount => EndlessRun.IsActive
+        ? currentIndex + 1
+        : shiftOrders != null ? shiftOrders.Length : 0;
 
+    public bool HasNextOrder => EndlessRun.IsActive
+        ? !EndlessRun.HasEnded
+        : currentIndex + 1 < OrderCount;
     private int currentIndex = -1;
     public int SuccessfulOrders { get; private set; }
     public int FailedOrders { get; private set; }
@@ -88,6 +93,8 @@ public class ShiftController : MonoBehaviour
 
     public bool ResumeOrBeginShift()
     {
+        EndlessRun.Leave();
+
         PlayerProgress.ShiftCheckpoint saved =
             PlayerProgress.GetCheckpoint();
 
@@ -190,6 +197,18 @@ public class ShiftController : MonoBehaviour
 
         bool succeeded = session.OrderSucceeded;
 
+        if (EndlessRun.IsActive)
+        {
+            EndlessRun.Record(succeeded);
+
+            SuccessfulOrders = EndlessRun.Successes;
+            FailedOrders = EndlessRun.Failures;
+            TotalSpent += session.TotalPrice;
+            shiftCompleted = EndlessRun.HasEnded;
+
+            return;
+        }
+
         if (succeeded)
         {
             SuccessfulOrders++;
@@ -224,6 +243,8 @@ public class ShiftController : MonoBehaviour
 
     public bool BeginShift()
     {
+        EndlessRun.Leave();
+
         int upcomingNight = PlayerProgress.CurrentNight;
 
         int shiftSet = (upcomingNight - 1) % 3;
@@ -329,6 +350,9 @@ public class ShiftController : MonoBehaviour
 
     public bool StartNextOrder()
     {
+        if (EndlessRun.IsActive)
+            return StartNextEndlessOrder();
+
         if (currentIndex < 0 || !HasNextOrder)
             return false;
 
@@ -344,6 +368,109 @@ public class ShiftController : MonoBehaviour
 
         currentIndex = nextIndex;
         return true;
+    }
+    public bool BeginEndlessRun()
+    {
+        EndlessOrderGenerator generator =
+            GetComponent<EndlessOrderGenerator>();
+
+        if (generator == null)
+        {
+            Debug.LogError(
+                "Add EndlessOrderGenerator to the ShiftManager.",
+                this);
+
+            return false;
+        }
+
+        if (!generator.TryGenerate(1, out OrderDefinition order))
+            return false;
+
+        OrderSession session = OrderSession.GetOrCreate();
+
+        if (!session.StartOrder(order))
+        {
+            Destroy(order);
+            return false;
+        }
+
+        ReplaceEndlessOrder(order);
+        EndlessRun.Begin();
+
+        currentIndex = 0;
+        currentCustomerSet = -1;
+
+        SuccessfulOrders = 0;
+        FailedOrders = 0;
+        TotalSpent = 0;
+        ShiftEarnings = 0;
+
+        NightNumber = 1;
+        IsThirdShiftSet = false;
+        IsClosingResume = false;
+        shiftCompleted = false;
+
+        recordedOrders.Clear();
+
+        return true;
+    }
+
+    private bool StartNextEndlessOrder()
+    {
+        OrderSession session = OrderSession.GetOrCreate();
+
+        if (!EndlessRun.IsActive ||
+            EndlessRun.HasEnded ||
+            currentIndex < 0 ||
+            !session.ReceiptGiven ||
+            !recordedOrders.Contains(currentIndex))
+        {
+            return false;
+        }
+
+        EndlessOrderGenerator generator =
+            GetComponent<EndlessOrderGenerator>();
+
+        if (generator == null)
+        {
+            Debug.LogError(
+                "EndlessOrderGenerator is missing.",
+                this);
+
+            return false;
+        }
+
+        if (!generator.TryGenerate(
+            EndlessRun.Difficulty,
+            out OrderDefinition order))
+        {
+            return false;
+        }
+
+        if (!session.StartOrder(order))
+        {
+            Destroy(order);
+            return false;
+        }
+
+        ReplaceEndlessOrder(order);
+        currentIndex++;
+
+        return true;
+    }
+
+    private void ReplaceEndlessOrder(OrderDefinition order)
+    {
+        if (shiftOrders != null)
+        {
+            foreach (OrderDefinition previous in shiftOrders)
+            {
+                if (previous != null)
+                    Destroy(previous);
+            }
+        }
+
+        shiftOrders = new[] { order };
     }
 
     private void OnDestroy()

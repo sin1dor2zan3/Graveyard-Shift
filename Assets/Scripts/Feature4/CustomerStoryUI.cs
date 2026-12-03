@@ -28,6 +28,9 @@ public class CustomerStoryUI : MonoBehaviour
 
     public IEnumerator ShowForOrder(OrderDefinition order)
     {
+        if (EndlessRun.IsActive)
+            yield break;
+
         while (openingOverlay != null &&
                openingOverlay.activeInHierarchy)
         {
