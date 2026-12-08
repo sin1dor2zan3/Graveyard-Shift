@@ -111,10 +111,12 @@ public class CustomerCounterController : MonoBehaviour
         }
 
         session = OrderSession.GetOrCreate();
+        budgetText.gameObject.SetActive(!session.ShipmentSent);
 
         if (ShiftController.Instance != null &&
             ShiftController.Instance.IsClosingResume)
         {
+            budgetText.gameObject.SetActive(false);
             FinishShift();
             return;
         }
@@ -164,7 +166,7 @@ public class CustomerCounterController : MonoBehaviour
         acceptButton.SetActive(false);
         receiptPanel.SetActive(false);
 
-        budgetText.text = "";
+        budgetText.gameObject.SetActive(false);
 
         resultsHeading.text = heading;
         resultsDetails.text = details;
@@ -415,6 +417,7 @@ public class CustomerCounterController : MonoBehaviour
         finishShiftButton.SetActive(sent && receiptGiven);
         receiptPanel.SetActive(sent && !receiptGiven);
 
+        budgetText.gameObject.SetActive(!sent);
         budgetText.text = $"Budget: {session.Budget} glimmer";
 
         if (!sent)
@@ -470,6 +473,7 @@ public class CustomerCounterController : MonoBehaviour
         if (ShiftController.Instance != null)
             ShiftController.Instance.RecordCurrentResult();
 
+        GameSFX.Instance?.ReceiptRustle();
         GameSFX.Instance?.Result(session.OrderSucceeded);
 
         RefreshCounter();
@@ -525,7 +529,7 @@ public class CustomerCounterController : MonoBehaviour
             locksmithCoatAccessory.SetActive(true);
 
         SetExpression(nervousFace);
-        budgetText.text = "";
+        budgetText.gameObject.SetActive(false);
 
         yield return storyUI.ShowPages(locksmithPages);
 

@@ -21,7 +21,6 @@ public class ShippingServicesUI : MonoBehaviour
             return;
 
         OrderSession.Instance.SelectStandard();
-        GameSFX.Instance?.Click();
         Refresh();
     }
 
@@ -31,7 +30,6 @@ public class ShippingServicesUI : MonoBehaviour
             return;
 
         OrderSession.Instance.SelectExpress();
-        GameSFX.Instance?.Click();
         Refresh();
     }
 
@@ -41,10 +39,10 @@ public class ShippingServicesUI : MonoBehaviour
             return;
 
         OrderSession.Instance.ToggleWard();
+
         if (OrderSession.Instance.UseWard)
             GameSFX.Instance?.MagicalProtection();
-        else
-            GameSFX.Instance?.Click();
+
         Refresh();
     }
 

@@ -35,12 +35,16 @@ public class BoxSelection : MonoBehaviour
         boxCostText.text = "Choose a box to begin.";
         parcelDelivery.SetBoxAvailable(false);
     }
+    public void RestoreBox(int size)
+    {
+        SelectBox(size, false);
+    }
 
     public void SelectSmall() { SelectBox(3); }
     public void SelectMedium() { SelectBox(4); }
     public void SelectLarge() { SelectBox(6); }
 
-    private void SelectBox(int size)
+    private void SelectBox(int size, bool playSound = true)
     {
         if (PauseMenu.IsPaused || OrderPopupController.IsOpen ||
             !ReferencesAssigned() || selectedSize == size ||
@@ -57,6 +61,8 @@ public class BoxSelection : MonoBehaviour
 
         packingGrid.SetBoxSize(selectedSize);
         packingGrid.gameObject.SetActive(true);
+        if (playSound)
+            GameSFX.Instance?.BoxSetDown(selectedSize);
         parcelDelivery.SetBoxAvailable(true);
 
         int remaining = session.Budget - session.EstimatedTotalPrice;
@@ -66,6 +72,8 @@ public class BoxSelection : MonoBehaviour
             $" + postage {session.EstimatedPostagePrice} glimmer\n" +
             $"Total: {session.EstimatedTotalPrice} / {session.Budget}" +
             (remaining < 0 ? " — OVER BUDGET" : $" — {remaining} left");
+
+        packingGrid.NotifyLayoutChanged();
     }
 
     private bool ReferencesAssigned()

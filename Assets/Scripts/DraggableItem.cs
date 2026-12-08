@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Collections;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -38,6 +39,7 @@ public class DraggableItem : MonoBehaviour
 
     private float appliedCellSize = 1f;
     private bool lockedForShipment;
+    private bool cushionedPlacement;
 
     public int Width => width;
     public int Height => height;
@@ -145,6 +147,7 @@ public class DraggableItem : MonoBehaviour
 
     private void OnEnable()
     {
+        cushionedPlacement = false;
         SetOrientation(0);
         RestoreColor();
     }
@@ -307,6 +310,12 @@ public class DraggableItem : MonoBehaviour
         SelectedItem = this;
         isDragging = true;
         usingTouch = touchInput;
+        GameSFX.Instance?.ItemPickedUp(definition?.pickupSound, cushionedPlacement);
+
+        if (definition != null && definition.pickupMoteTint.a > 0f && packingGrid != null && packingGrid.SnapSparkle != null)
+        {
+            StartCoroutine(PlayPickupMotes(packingGrid.SnapSparkle, definition.pickupMoteTint));
+        }
 
         positionBeforeDrag = transform.position;
         turnsBeforeDrag = quarterTurns;
@@ -317,6 +326,157 @@ public class DraggableItem : MonoBehaviour
             originalSortingOrder = spriteRenderer.sortingOrder;
             spriteRenderer.sortingOrder = 10;
         }
+        if (definition != null && definition.playPickupGlint &&
+            spriteRenderer != null && packingGrid != null &&
+            packingGrid.SnapSparkle != null)
+        {
+            StartCoroutine(PlayPickupGlint(packingGrid.SnapSparkle));
+        }
+    }
+
+    private IEnumerator PlayPickupGlint(Sprite sprite)
+    {
+        const float duration = 0.26f;
+
+        var glintObject = new GameObject("Pickup Glint");
+        glintObject.layer = gameObject.layer;
+
+        SpriteRenderer glint = glintObject.AddComponent<SpriteRenderer>();
+        glint.sprite = sprite;
+        glint.sortingLayerID = spriteRenderer.sortingLayerID;
+        glint.sortingOrder = spriteRenderer.sortingOrder + 1;
+
+        float scale = 0.28f * packingGrid.CellSize / sprite.bounds.size.x;
+        Destroy(glintObject, duration + 0.1f);
+
+        for (float elapsed = 0f; elapsed < duration; elapsed += Time.deltaTime)
+        {
+            float t = elapsed / duration;
+            Bounds bounds = spriteRenderer.bounds;
+            float flash = Mathf.Sin(t * Mathf.PI);
+
+            glintObject.transform.position = bounds.center + new Vector3(
+                Mathf.Lerp(-0.65f, 0.65f, t) * bounds.extents.x,
+                0.25f * bounds.extents.y,
+                0f
+            );
+
+            glintObject.transform.localScale =
+                Vector3.one * (scale * Mathf.Lerp(0.5f, 1f, flash));
+            glint.color = new Color(1f, 0.98f, 0.9f, flash);
+
+            yield return null;
+        }
+
+        Destroy(glintObject);
+    }
+
+    private IEnumerator PlayPickupMotes(Sprite sprite, Color tint)
+    {
+        const float duration = 0.5f;
+        const int count = 3;
+
+        Vector3 origin = spriteRenderer != null
+            ? spriteRenderer.bounds.center + Vector3.up * (spriteRenderer.bounds.extents.y * 0.45f)
+            : transform.position;
+
+        float cellSize = packingGrid.CellSize;
+        var motes = new SpriteRenderer[count];
+
+        for (int i = 0; i < count; i++)
+        {
+            var mote = new GameObject("Pickup Mote");
+            mote.layer = gameObject.layer;
+            mote.transform.position = origin;
+
+            SpriteRenderer renderer = mote.AddComponent<SpriteRenderer>();
+            renderer.sprite = sprite;
+
+            if (spriteRenderer != null)
+            {
+                renderer.sortingLayerID = spriteRenderer.sortingLayerID;
+                renderer.sortingOrder = 11;
+            }
+
+            motes[i] = renderer;
+            Destroy(mote, duration + 0.1f);
+        }
+
+        for (float elapsed = 0f; elapsed < duration; elapsed += Time.deltaTime)
+        {
+            float t = elapsed / duration;
+
+            for (int i = 0; i < count; i++)
+            {
+                if (definition.pinPickupMotesToArtwork && spriteRenderer != null)
+                {
+                    Bounds bounds = spriteRenderer.bounds;
+                    float sideOnChart = i - 1f;
+                    float heightOnChart = i == 1 ? 0.42f : -0.18f;
+                    float twinkleTime = Mathf.Clamp01((t - i * 0.18f) / 0.58f);
+                    float brightness = Mathf.Sin(twinkleTime * Mathf.PI);
+
+                    motes[i].transform.position = bounds.center + new Vector3(
+                        sideOnChart * bounds.extents.x * 0.55f,
+                        heightOnChart * bounds.extents.y,
+                        0f
+                    );
+
+                    float starSize = 0.19f * cellSize / sprite.bounds.size.x;
+                    motes[i].transform.localScale =
+                        Vector3.one * (starSize * Mathf.Lerp(0.5f, 1f, brightness));
+                    motes[i].color = new Color(tint.r, tint.g, tint.b, tint.a * brightness);
+
+                    continue;
+                }
+                float side = i - 1f;
+                float curl = Mathf.Sin(t * Mathf.PI) * 0.09f;
+                motes[i].transform.position = origin + new Vector3(
+                    side * (0.12f + t * 0.10f) + curl,
+                    t * (0.32f + i * 0.07f),
+                    0f
+                ) * cellSize;
+
+                float size = (0.10f + i * 0.025f) * cellSize / sprite.bounds.size.x;
+                motes[i].transform.localScale = Vector3.one * size;
+                motes[i].color = new Color(tint.r, tint.g, tint.b, tint.a * (1f - t));
+            }
+
+            yield return null;
+        }
+
+        foreach (SpriteRenderer mote in motes)
+            Destroy(mote.gameObject);
+    }
+    public PlayerProgress.PackingGiftCheckpoint CapturePackingPlacement()
+    {
+
+        return new PlayerProgress.PackingGiftCheckpoint
+        {
+            position = isDragging ? positionBeforeDrag : transform.position,
+            quarterTurns = isDragging ? turnsBeforeDrag : quarterTurns,
+            isPacked = packingGrid.IsPacked(this),
+            cushionedPlacement = cushionedPlacement
+        };
+    }
+
+    public bool RestorePackingPlacement(PlayerProgress.PackingGiftCheckpoint saved)
+    {
+        if (saved == null || saved.quarterTurns < 0 || saved.quarterTurns > 3)
+            return false;
+
+        SetOrientation(saved.quarterTurns);
+        transform.position = saved.position;
+
+        if (!saved.isPacked)
+            return true;
+
+        if (!packingGrid.TryPlace(this, saved.position, out Vector3 snapped))
+            return false;
+
+        transform.position = snapped;
+        cushionedPlacement = saved.cushionedPlacement;
+        return true;
     }
 
     public void RotateSelected()
@@ -338,7 +498,10 @@ public class DraggableItem : MonoBehaviour
         SetOrientation(quarterTurns + 1);
 
         if (!wasPacked)
+        {
+            packingGrid?.NotifyLayoutChanged();
             return;
+        }
 
         if (packingGrid.TryPlace(
             this,
@@ -346,6 +509,7 @@ public class DraggableItem : MonoBehaviour
             out Vector3 snappedPosition))
         {
             transform.position = snappedPosition;
+            packingGrid.NotifyLayoutChanged();
         }
         else
         {
@@ -404,6 +568,7 @@ public class DraggableItem : MonoBehaviour
 
     private void FinishDrag()
     {
+        bool landingOnCushion = packingGrid != null && packingGrid.HasCushioningUnderDrop(this, transform.position);
         if (packingGrid != null &&
             packingGrid.TryPlace(
                 this,
@@ -411,6 +576,16 @@ public class DraggableItem : MonoBehaviour
                 out Vector3 snappedPosition))
         {
             transform.position = snappedPosition;
+            packingGrid.PlaySnapPulse(snappedPosition, spriteRenderer, definition != null && definition.playPlacementRing);
+            cushionedPlacement = landingOnCushion ||
+                (cushionedPlacement &&
+                 (snappedPosition - positionBeforeDrag).sqrMagnitude < 0.0001f);
+
+            if (definition != null)
+            {
+                GameSFX.Instance?.ItemPlaced(
+                    definition.placementSound, definition.placementGain, cushionedPlacement);
+            }
         }
         else
         {
@@ -418,6 +593,7 @@ public class DraggableItem : MonoBehaviour
         }
 
         EndDrag();
+        packingGrid?.NotifyLayoutChanged();
     }
 
     private void RestorePreviousPlacement()
@@ -445,6 +621,8 @@ public class DraggableItem : MonoBehaviour
 
         SetOrientation(quarterTurns);
         RestoreColor();
+        packingGrid?.PlayDamageBurst(transform.position, spriteRenderer, definition.damageBurstTint);
+        GameSFX.Instance?.ItemBreak();
     }
 
     private void ShowOutline(Color color)

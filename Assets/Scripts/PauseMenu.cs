@@ -141,6 +141,8 @@ public class PauseMenu : MonoBehaviour
 
         leavingScene = true;
 
+        FindFirstObjectByType<ParcelDelivery>()?.SavePackingDraftIfDirty();
+
         EndlessRun.Leave();
 
         if (OrderSession.Instance != null)

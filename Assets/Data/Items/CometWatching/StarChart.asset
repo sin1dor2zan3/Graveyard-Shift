@@ -19,4 +19,21 @@ MonoBehaviour:
   height: 1
   isLShaped: 0
   weightGrams: 50
+  lShapeTopRight: 0
   isFragile: 0
+  damageBurstTint: {r: 1, g: 1, b: 1, a: 1}
+  pickupMoteTint: {r: 1, g: 0.94509804, b: 0.7607843, a: 1}
+  pinPickupMotesToArtwork: 1
+  playPickupGlint: 0
+  playPlacementRing: 0
+  placementSound: {fileID: 8300000, guid: 592132acb9d834f5cb70ba3aa814f6dd, type: 3}
+  packingRoomSound:
+    clip: {fileID: 0}
+    firstDelay: 0.5
+    repeatInterval: 0
+    volume: 0.7
+  shippingRoomSound:
+    clip: {fileID: 0}
+    firstDelay: 0.5
+    repeatInterval: 0
+    volume: 0.7

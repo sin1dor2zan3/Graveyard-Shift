@@ -31,9 +31,17 @@ public class ParcelTaping : MonoBehaviour
     private Vector3 gunHome;
     private Vector3 gunGrabOffset;
     private bool applyingTape;
-
-    private void ReturnGun()
+    private bool playedTapePull;
+    private void ReturnGun(bool playSound = false)
     {
+        if (dragging)
+        {
+            OrderSession.Instance?.SaveTapeProgress(progress);
+
+            if (playSound)
+                GameSFX.Instance?.TapeGunSetDown();
+        }
+
         dragging = false;
         applyingTape = false;
 
@@ -76,6 +84,7 @@ public class ParcelTaping : MonoBehaviour
         }
         gunHome = tapeGunCollider.transform.position;
         ready = true;
+        progress = OrderSession.Instance?.TapeProgress ?? 0f;
         UpdateVisuals();
     }
 
@@ -170,7 +179,7 @@ public class ParcelTaping : MonoBehaviour
 
         if (!held)
         {
-            ReturnGun();
+            ReturnGun(true);
             return;
         }
 
@@ -198,16 +207,24 @@ public class ParcelTaping : MonoBehaviour
             return;
         }
 
+        float previousProgress = progress;
+
         progress = Mathf.Max(
             progress,
             Mathf.Clamp01((tip.x - leftEdge) / (rightEdge - leftEdge)));
+
+        if (!playedTapePull && progress > previousProgress)
+        {
+            playedTapePull = true;
+            GameSFX.Instance?.TapePull();
+        }
 
         UpdateVisuals();
         instructionText.text = "Drag the gun right along the seam.";
 
         if (progress >= 1f && session.SealParcel())
         {
-            ReturnGun();
+            ReturnGun(true);
             startMarker.gameObject.SetActive(false);
             instructionText.text = "Sealed! Print and attach the label.";
         }
@@ -228,9 +245,11 @@ public class ParcelTaping : MonoBehaviour
         usingTouch = touchInput;
         dragging = true;
         applyingTape = false;
+        playedTapePull = false;
 
-        gunGrabOffset =
-            tapeGunCollider.transform.position - position;
+        gunGrabOffset = tapeGunCollider.transform.position - position;
+
+        GameSFX.Instance?.TapeGunPickup();
     }
 
     private Vector3 ScreenToWorld(Vector2 screenPosition)
@@ -297,7 +316,11 @@ public class ParcelTaping : MonoBehaviour
         if (!hasFocus)
             ReturnGun();
     }
-
+    private void OnApplicationPause(bool paused)
+    {
+        if (paused)
+            ReturnGun();
+    }
     private void OnDisable()
     {
         ReturnGun();

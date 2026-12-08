@@ -19,6 +19,8 @@ public class PeanutScoop : MonoBehaviour
     private BoxCollider2D scoopCollider;
     private Camera mainCamera;
     private Vector3 restingPosition;
+    private Quaternion restingRotation;
+    private float tipTimeLeft;
     private Vector3 grabOffset;
     private bool dragging;
     private bool usingTouch;
@@ -29,6 +31,7 @@ public class PeanutScoop : MonoBehaviour
         scoopCollider = GetComponent<BoxCollider2D>();
         mainCamera = Camera.main;
         restingPosition = transform.position;
+        restingRotation = transform.localRotation;
 
         SetFull(false);
     }
@@ -43,6 +46,14 @@ public class PeanutScoop : MonoBehaviour
 
         if (mainCamera == null)
             return;
+
+        if (tipTimeLeft > 0f)
+        {
+            tipTimeLeft = Mathf.Max(0f, tipTimeLeft - Time.deltaTime);
+
+            if (tipTimeLeft == 0f)
+                transform.localRotation = restingRotation;
+        }
 
         if (!dragging)
         {
@@ -100,23 +111,31 @@ public class PeanutScoop : MonoBehaviour
 
         transform.position = ToWorld(pointer) + grabOffset;
 
-        if (!IsFull && peanutBin != null &&
-            peanutBin.OverlapPoint(transform.position))
+        bool overBin = peanutBin != null &&
+               peanutBin.OverlapPoint(transform.position);
+
+        if (!IsFull && overBin && tipTimeLeft == 0f)
         {
             SetFull(true);
+            GameSFX.Instance?.ScoopFill();
+        }
+
+        if (IsFull && !overBin && packingPeanuts != null &&
+            packingPeanuts.TryDeposit(transform.position))
+        {
+            transform.localRotation = restingRotation * Quaternion.Euler(0f, 0f, 32f);
+            tipTimeLeft = 0.18f;
+            Empty();
+            GameSFX.Instance?.PeanutsIntoBox();
         }
 
         if (!held)
         {
-            if (IsFull && packingPeanuts != null &&
-                packingPeanuts.TryDeposit(transform.position))
-            {
-                Empty();
-            }
-
+            GameSFX.Instance?.ScoopDrop();
             ReturnToRest();
         }
     }
+
 
     private void TryPickUp(Vector2 pointer, bool touch)
     {
@@ -131,6 +150,7 @@ public class PeanutScoop : MonoBehaviour
         dragging = true;
         usingTouch = touch;
         grabOffset = transform.position - worldPosition;
+        GameSFX.Instance?.ScoopPickup();
     }
 
     private Vector3 ToWorld(Vector2 pointer)
@@ -200,6 +220,8 @@ public class PeanutScoop : MonoBehaviour
 
         dragging = false;
         transform.position = restingPosition;
+        tipTimeLeft = 0f;
+        transform.localRotation = restingRotation;
     }
 
     private void OnApplicationFocus(bool focused)

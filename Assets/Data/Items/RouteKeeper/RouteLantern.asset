@@ -21,3 +21,21 @@ MonoBehaviour:
   weightGrams: 300
   lShapeTopRight: 1
   isFragile: 0
+  damageBurstTint: {r: 1, g: 1, b: 1, a: 1}
+  pickupMoteTint: {r: 1, g: 0.81960785, b: 0.5411765, a: 1}
+  pinPickupMotesToArtwork: 0
+  playPickupGlint: 0
+  playPlacementRing: 0
+  placementSound: {fileID: 8300000, guid: 293378dda021b4779a16b85f7635d135, type: 3}
+  pickupSound: {fileID: 0}
+  placementGain: 1
+  packingRoomSound:
+    clip: {fileID: 8300000, guid: c752745efc53746e78439f8c670187ee, type: 3}
+    firstDelay: 0.5
+    repeatInterval: 0
+    volume: 1
+  shippingRoomSound:
+    clip: {fileID: 0}
+    firstDelay: 0.5
+    repeatInterval: 0
+    volume: 0.7

@@ -66,7 +66,20 @@ public class ShiftController : MonoBehaviour
             ordersFinished = finished
         };
     }
+    public IEnumerable<string> GetStoryIds()
+    {
+        foreach (OrderDefinition[] group in new[] { orders, secondShiftOrders, thirdShiftOrders })
+        {
+            if (group == null)
+                continue;
 
+            foreach (OrderDefinition order in group)
+            {
+                if (order != null && !string.IsNullOrEmpty(order.storyId))
+                    yield return order.storyId;
+            }
+        }
+    }
     private OrderDefinition FindOrder(string assetName)
     {
         OrderDefinition[][] sets =
@@ -89,6 +102,66 @@ public class ShiftController : MonoBehaviour
         }
 
         return null;
+    }
+    public void SavePackingDraft(PlayerProgress.PackingDraftCheckpoint draft)
+    {
+        OrderSession session = OrderSession.Instance;
+
+        if (EndlessRun.IsActive || session == null || session.PackingApproved ||
+            currentIndex < 0 || currentIndex >= OrderCount ||
+            currentIndex != SuccessfulOrders + FailedOrders ||
+            session.CurrentOrder != shiftOrders[currentIndex])
+        {
+            return;
+        }
+
+        PlayerProgress.ShiftCheckpoint checkpoint = CreateCheckpoint();
+        checkpoint.packingDraft = draft;
+        PlayerProgress.SaveCheckpoint(checkpoint);
+    }
+    public void SavePackedParcel()
+    {
+        OrderSession session = OrderSession.Instance;
+
+        if (EndlessRun.IsActive || session == null || !session.PackingApproved ||
+            currentIndex < 0 || currentIndex >= OrderCount ||
+            currentIndex != SuccessfulOrders + FailedOrders ||
+            session.CurrentOrder != shiftOrders[currentIndex])
+        {
+            return;
+        }
+
+        ItemDefinition[] items = session.CurrentOrder.items;
+        var damagedIndices = new List<int>();
+
+        for (int i = 0; i < items.Length; i++)
+        {
+            if (session.DamagedItems.Contains(items[i]))
+                damagedIndices.Add(i);
+        }
+
+        PlayerProgress.ShiftCheckpoint checkpoint = CreateCheckpoint();
+        checkpoint.packedParcel = new PlayerProgress.PackedParcelCheckpoint
+        {
+            boxSize = session.BoxSize,
+            packedWeight = session.PackedContentsWeight,
+            packingIssues = session.PackingIssues,
+            damagedItemIndices = damagedIndices.ToArray(),
+            packedItemIndices = session.PackedItemIndices,
+            isWeighed = session.IsWeighed,
+            isSealed = session.IsSealed,
+            tapeProgress = session.TapeProgress,
+            useExpress = session.UseExpress,
+            useWard = session.UseWard,
+            printedRecipient = session.PrintedRecipient,
+            printedAddress = session.PrintedAddress,
+            labelAttached = session.LabelAttached,
+            labelRecipient = session.LabelRecipient,
+            labelAddress = session.LabelAddress,
+            shipmentSent = session.ShipmentSent
+        };
+
+        PlayerProgress.SaveCheckpoint(checkpoint);
     }
 
     public bool ResumeOrBeginShift()
@@ -181,7 +254,34 @@ public class ShiftController : MonoBehaviour
         }
 
         currentIndex = saved.nextOrderIndex;
-        return session.StartOrder(shiftOrders[currentIndex]);
+
+        if (!session.StartOrder(shiftOrders[currentIndex]))
+            return false;
+
+        PlayerProgress.PackedParcelCheckpoint parcel = saved.packedParcel;
+
+        if (parcel == null ||
+            (parcel.boxSize != 3 && parcel.boxSize != 4 && parcel.boxSize != 6) ||
+            parcel.packedWeight < 0 || parcel.damagedItemIndices == null)
+        {
+            return true;
+        }
+
+        ItemDefinition[] items = session.CurrentOrder.items;
+        var damagedItems = new List<ItemDefinition>();
+
+        foreach (int index in parcel.damagedItemIndices)
+        {
+            if (index < 0 || index >= items.Length || items[index] == null)
+                return true;
+
+            damagedItems.Add(items[index]);
+        }
+
+        session.SelectBox(parcel.boxSize);
+        session.RecordPacking(parcel.packedWeight, parcel.packingIssues ?? "", damagedItems, parcel.packedItemIndices);
+        session.RestoreShippingProgress(parcel);
+        return true;
     }
     public void RecordCurrentResult()
     {

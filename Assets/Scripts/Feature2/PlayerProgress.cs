@@ -77,10 +77,51 @@ public static class PlayerProgress
         public int failedOrders;
         public int totalSpent;
         public int shiftEarnings;
-
-        // All orders finished; closing dialogue/shop may remain.
         public bool ordersFinished;
+        public PackedParcelCheckpoint packedParcel;
+        public PackingDraftCheckpoint packingDraft;
     }
+
+    [System.Serializable]
+    public class PackingDraftCheckpoint
+    {
+        public int boxSize;
+        public PackingGiftCheckpoint[] gifts;
+        public Vector2Int[] cushioningCells;
+
+        public bool HasValidBox => boxSize == 3 || boxSize == 4 || boxSize == 6;
+    }
+
+    [System.Serializable]
+    public class PackingGiftCheckpoint
+    {
+        public Vector3 position;
+        public int quarterTurns;
+        public bool isPacked;
+        public bool cushionedPlacement;
+    }
+
+    [System.Serializable]
+    public class PackedParcelCheckpoint
+    {
+        public int boxSize;
+        public int packedWeight;
+        public string packingIssues;
+        public int[] damagedItemIndices;
+        public int[] packedItemIndices;
+        public bool isWeighed;
+        public bool isSealed;
+        public float tapeProgress;
+        public bool useExpress;
+        public bool useWard;
+        public string printedRecipient;
+        public string printedAddress;
+        public bool labelAttached;
+        public string labelRecipient;
+        public string labelAddress;
+        public bool shipmentSent;
+    }
+
     [System.Serializable]
     private class SaveData
     {
@@ -277,6 +318,46 @@ public static class PlayerProgress
             failedOrders = saved.failedOrders,
             wallet = saved.wallet
         };
+    }
+    public static bool DeleteSlot(int slot)
+    {
+        ShiftController shift = ShiftController.Instance;
+
+        if (slot < 1 || slot > SaveSlots.SlotCount || shift == null)
+            return false;
+
+        ImportLegacyProgress();
+        string progressKey = SaveSlots.KeyForSlot(slot, LegacySaveKey);
+
+        if (!PlayerPrefs.HasKey(progressKey))
+            return false;
+
+        DeleteSlotStoryKey(slot, "GraveyardShift.Story.OpeningSeen.v1");
+        DeleteSlotStoryKey(slot, "GraveyardShift.Story.ParcelSeen.v1");
+        DeleteSlotStoryKey(slot, "GraveyardShift.Story.LocksmithReturnSeen.v1");
+
+        foreach (string storyId in shift.GetStoryIds())
+            DeleteSlotStoryKey(slot, "GraveyardShift.Story.Customer." + storyId);
+
+        PlayerPrefs.DeleteKey(progressKey);
+
+        if (loadedSlot == slot)
+        {
+            data = null;
+            loadedSlot = -1;
+        }
+
+        PlayerPrefs.Save();
+        return true;
+    }
+
+    private static void DeleteSlotStoryKey(int slot, string storyKey)
+    {
+        // Finish legacy migration before clearing Slot 1 so old flags stay cleared.
+        if (slot == 1)
+            SaveSlots.StoryKey(storyKey);
+
+        PlayerPrefs.DeleteKey(SaveSlots.KeyForSlot(slot, storyKey));
     }
     public static void ResetAllTestProgress()
     {

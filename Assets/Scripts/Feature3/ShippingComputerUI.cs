@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UI;
 
 public class ShippingComputerUI : MonoBehaviour
 {
@@ -9,7 +10,20 @@ public class ShippingComputerUI : MonoBehaviour
 
     private void Start()
     {
+        if (computerOverlay == null)
+            return;
+
+        foreach (Button button in computerOverlay.GetComponentsInChildren<Button>(true))
+        {
+            button.onClick.AddListener(PlayComputerClick);
+        }
+
         CloseComputer();
+    }
+
+    private void PlayComputerClick()
+    {
+        GameSFX.Instance?.ComputerClick();
     }
 
     public void OpenComputer()

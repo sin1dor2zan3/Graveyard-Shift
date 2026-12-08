@@ -60,6 +60,7 @@ public class ReceiptDrag : MonoBehaviour,
         offset = (Vector2)rect.localPosition - pointer;
         pointerId = eventData.pointerId;
         dragging = true;
+        GameSFX.Instance?.ReceiptRustle();
     }
 
     public void OnDrag(PointerEventData eventData)

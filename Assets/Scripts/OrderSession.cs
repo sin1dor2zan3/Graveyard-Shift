@@ -24,6 +24,9 @@ public class OrderSession : MonoBehaviour
     public int TotalWeightGrams { get; private set; }
     public int PostagePrice { get; private set; }
     public bool IsSealed { get; private set; }
+    public float TapeProgress { get; private set; }
+    public string PrintedRecipient { get; private set; } = "";
+    public string PrintedAddress { get; private set; } = "";
 
     public bool LabelAttached { get; private set; }
     public string LabelRecipient { get; private set; }
@@ -77,6 +80,7 @@ public class OrderSession : MonoBehaviour
             return;
 
         UseExpress = false;
+        ShiftController.Instance?.SavePackedParcel();
     }
 
     public void SelectExpress()
@@ -85,6 +89,7 @@ public class OrderSession : MonoBehaviour
             return;
 
         UseExpress = true;
+        ShiftController.Instance?.SavePackedParcel();
     }
 
     public void ToggleWard()
@@ -93,6 +98,7 @@ public class OrderSession : MonoBehaviour
             return;
 
         UseWard = !UseWard;
+        ShiftController.Instance?.SavePackedParcel();
     }
 
     private void ResetServices()
@@ -161,15 +167,19 @@ public class OrderSession : MonoBehaviour
         }
     }
 
+    public int[] PackedItemIndices { get; private set; } = System.Array.Empty<int>();
+
     public void RecordPacking(
-        int packedWeight,
-        string issues,
-        List<ItemDefinition> damagedItems)
+    int packedWeight,
+    string issues,
+    List<ItemDefinition> damagedItems,
+    int[] packedItemIndices)
     {
         PackedContentsWeight = packedWeight;
         PackingIssues = issues;
         DamagedItems.Clear();
         DamagedItems.AddRange(damagedItems);
+        PackedItemIndices = packedItemIndices ?? System.Array.Empty<int>();
         ApprovePacking();
     }
     private void Awake()
@@ -311,17 +321,72 @@ public class OrderSession : MonoBehaviour
     public void ClearPackingApproval()
     {
         PackingApproved = false;
+        PackedItemIndices = System.Array.Empty<int>();
         IsWeighed = false;
         TotalWeightGrams = 0;
         PostagePrice = 0;
         IsSealed = false;
-
+        TapeProgress = 0f;
+        PrintedRecipient = "";
+        PrintedAddress = "";
         LabelAttached = false;
         LabelRecipient = "";
         LabelAddress = "";
 
         ShipmentSent = false;
         ReceiptGiven = false;
+    }
+    public void SaveTapeProgress(float progress)
+    {
+        if (!PackingApproved || !IsWeighed || IsSealed || ShipmentSent ||
+            progress <= TapeProgress)
+        {
+            return;
+        }
+
+        TapeProgress = Mathf.Clamp01(progress);
+        ShiftController.Instance?.SavePackedParcel();
+    }
+
+    public void RecordPrintedLabel(string recipient, string address)
+    {
+        PrintedRecipient = recipient;
+        PrintedAddress = address;
+        ShiftController.Instance?.SavePackedParcel();
+    }
+
+    public void RestoreShippingProgress(PlayerProgress.PackedParcelCheckpoint parcel)
+    {
+        UseExpress = parcel.useExpress;
+        UseWard = parcel.useWard;
+
+        if (!parcel.isWeighed)
+            return;
+
+        IsWeighed = true;
+        TotalWeightGrams = PackedContentsWeight + BoxWeightGrams;
+        PostagePrice = Mathf.CeilToInt(TotalWeightGrams / 1000f) * 4;
+
+        IsSealed = parcel.isSealed;
+        TapeProgress = IsSealed ? 1f : Mathf.Clamp01(parcel.tapeProgress);
+
+        if (!IsSealed)
+            return;
+
+        PrintedRecipient = parcel.printedRecipient ?? "";
+        PrintedAddress = parcel.printedAddress ?? "";
+
+        if (!parcel.labelAttached ||
+            string.IsNullOrWhiteSpace(parcel.labelRecipient) ||
+            string.IsNullOrWhiteSpace(parcel.labelAddress))
+        {
+            return;
+        }
+
+        LabelAttached = true;
+        LabelRecipient = parcel.labelRecipient;
+        LabelAddress = parcel.labelAddress;
+        ShipmentSent = parcel.shipmentSent;
     }
 
     public bool WeighParcel()
@@ -333,6 +398,7 @@ public class OrderSession : MonoBehaviour
         PostagePrice = Mathf.CeilToInt(TotalWeightGrams / 1000f) * 4;
 
         IsWeighed = true;
+        ShiftController.Instance?.SavePackedParcel();
         return true;
     }
 
@@ -345,6 +411,8 @@ public class OrderSession : MonoBehaviour
         }
 
         IsSealed = true;
+        TapeProgress = 1f;
+        ShiftController.Instance?.SavePackedParcel();
         return true;
     }
 
@@ -365,6 +433,7 @@ public class OrderSession : MonoBehaviour
         LabelRecipient = recipient;
         LabelAddress = address;
         LabelAttached = true;
+        ShiftController.Instance?.SavePackedParcel();
         return true;
     }
 
@@ -374,6 +443,7 @@ public class OrderSession : MonoBehaviour
             return false;
 
         ShipmentSent = true;
+        ShiftController.Instance?.SavePackedParcel();
         return true;
     }
 

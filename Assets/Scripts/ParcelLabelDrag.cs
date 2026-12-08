@@ -25,7 +25,11 @@ public class ParcelLabelDrag : MonoBehaviour,
         parentRect = transform.parent as RectTransform;
         mainCamera = Camera.main;
     }
-
+    public void RestoreAttachedLabel()
+    {
+        attached = true;
+        labelRect.position = attachTarget.position;
+    }
     public void OnBeginDrag(PointerEventData eventData)
     {
         if (PauseMenu.IsPaused)
@@ -143,6 +147,7 @@ public class ParcelLabelDrag : MonoBehaviour,
         {
             attached = true;
             labelRect.position = attachTarget.position;
+            GameSFX.Instance?.PlaceLabel();
         }
         else
         {

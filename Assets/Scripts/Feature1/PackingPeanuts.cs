@@ -251,6 +251,8 @@ public class PackingPeanuts : MonoBehaviour
                     deposited = true;
             }
         }
+        if (deposited)
+            grid.NotifyLayoutChanged();
 
         return deposited;
     }
@@ -292,6 +294,12 @@ public class PackingPeanuts : MonoBehaviour
         }
 
         return true;
+    }
+    public bool RestoreCushioningCell(Vector2Int cell)
+    {
+        return cell.x >= 0 && cell.x < grid.GridSize &&
+               cell.y >= 0 && cell.y < grid.GridSize &&
+               TryDepositCell(grid.GetCellCenter(cell));
     }
 
     public bool HasCushioning(Vector2Int cell)

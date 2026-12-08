@@ -60,6 +60,30 @@ public class ParcelLabelPrinter : MonoBehaviour
         PrintedAddress = "";
         selectedLabelIndex = -1;
 
+        OrderSession session = OrderSession.Instance;
+
+        if (session != null && session.IsSealed)
+        {
+            PrintedRecipient = session.LabelAttached
+                ? session.LabelRecipient
+                : session.PrintedRecipient;
+            PrintedAddress = session.LabelAttached
+                ? session.LabelAddress
+                : session.PrintedAddress;
+
+            HasPrintedLabel = !string.IsNullOrWhiteSpace(PrintedRecipient) &&
+                              !string.IsNullOrWhiteSpace(PrintedAddress);
+
+            if (HasPrintedLabel)
+            {
+                printedLabelText.text = $"TO: {PrintedRecipient}\n{PrintedAddress}";
+                printedLabel.SetActive(true);
+
+                if (session.LabelAttached)
+                    printedLabel.GetComponent<ParcelLabelDrag>()?.RestoreAttachedLabel();
+            }
+        }
+
         RefreshButton();
         RefreshSelection();
     }
@@ -288,6 +312,7 @@ public class ParcelLabelPrinter : MonoBehaviour
         PrintedRecipient = recipients[selectedLabelIndex];
         PrintedAddress = addresses[selectedLabelIndex];
         HasPrintedLabel = true;
+        OrderSession.Instance?.RecordPrintedLabel(PrintedRecipient, PrintedAddress);
         GameSFX.Instance?.LabelPrint();
 
         printedLabelText.text =
@@ -363,6 +388,7 @@ public class ParcelLabelPrinter : MonoBehaviour
             printerLight.SetActive(false);
 
         IsPrinting = false;
+        GameSFX.Instance?.LabelPaper();
     }
     public void CloseLabels()
     {

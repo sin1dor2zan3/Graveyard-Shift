@@ -20,7 +20,20 @@ public class SceneNavigation : MonoBehaviour
         if (!ShiftController.Instance.ResumeOrBeginShift())
             return;
 
-        SceneManager.LoadScene("CustomerCounter");
+        OrderSession session = OrderSession.Instance;
+        string nextScene = "CustomerCounter";
+
+        if (session != null && !session.ShipmentSent && session.PackingApproved)
+        {
+            nextScene = "ShippingStation";
+        }
+        else if (session != null && !session.ShipmentSent && session.HasActiveOrder &&
+                 PlayerProgress.GetCheckpoint()?.packingDraft?.HasValidBox == true)
+        {
+            nextScene = "PackingRoom";
+        }
+
+        SceneManager.LoadScene(nextScene);
     }
 
     public void BeginEndless()

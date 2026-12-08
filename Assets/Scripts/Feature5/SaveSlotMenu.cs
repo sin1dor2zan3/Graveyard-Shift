@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 public class SaveSlotMenu : MonoBehaviour
 {
@@ -13,10 +14,20 @@ public class SaveSlotMenu : MonoBehaviour
 
     private bool loading;
 
+    [Header("Delete Save")]
+    [SerializeField] private Button deleteSaveButton;
+    [SerializeField] private TMP_Text saveTitle;
+    [SerializeField] private GameObject deleteConfirmPanel;
+    [SerializeField] private TMP_Text deleteConfirmText;
+
+    private bool choosingSlotToDelete;
+    private int pendingDeleteSlot;
+
     public void Open()
     {
         loading = false;
         Refresh();
+        ExitDeleteMode();
 
         if (slotPanel != null)
         {
@@ -27,7 +38,16 @@ public class SaveSlotMenu : MonoBehaviour
 
     public void Close()
     {
-        if (!loading && slotPanel != null)
+        if (loading || pendingDeleteSlot != 0)
+            return;
+
+        if (choosingSlotToDelete)
+        {
+            ExitDeleteMode();
+            return;
+        }
+
+        if (slotPanel != null)
             slotPanel.SetActive(false);
     }
 
@@ -67,18 +87,90 @@ public class SaveSlotMenu : MonoBehaviour
 
     public void ChooseSlot(int slot)
     {
-        if (loading || navigation == null)
+        if (loading || pendingDeleteSlot != 0)
             return;
 
-        if (!SaveSlots.SelectSlot(slot))
+        if (choosingSlotToDelete)
+        {
+            if (!PlayerProgress.GetSlotSummary(slot).exists)
+                return;
+
+            pendingDeleteSlot = slot;
+            deleteConfirmText.text = $"Are you sure you want to delete Save Slot {slot}?";
+            deleteConfirmPanel.transform.SetAsLastSibling();
+            deleteConfirmPanel.SetActive(true);
+            return;
+        }
+
+        if (navigation == null || !SaveSlots.SelectSlot(slot))
             return;
 
         loading = true;
         navigation.BeginShift();
-
-        // If navigation failed, leave the menu usable.
         loading = false;
     }
+
+    public void BeginDeleteMode()
+    {
+        if (loading || choosingSlotToDelete ||
+            deleteConfirmPanel == null || deleteConfirmText == null ||
+            !HasAnySave())
+        {
+            return;
+        }
+
+        choosingSlotToDelete = true;
+
+        if (saveTitle != null)
+            saveTitle.text = "Select a Save to Delete";
+
+        if (deleteSaveButton != null)
+            deleteSaveButton.interactable = false;
+    }
+
+    public void CancelDeleteConfirmation()
+    {
+        pendingDeleteSlot = 0;
+
+        if (deleteConfirmPanel != null)
+            deleteConfirmPanel.SetActive(false);
+    }
+
+    public void ConfirmDelete()
+    {
+        if (pendingDeleteSlot == 0)
+            return;
+
+        if (!PlayerProgress.DeleteSlot(pendingDeleteSlot))
+            Debug.LogWarning($"Could not delete Save Slot {pendingDeleteSlot}.");
+
+        Refresh();
+        ExitDeleteMode();
+    }
+
+    private void ExitDeleteMode()
+    {
+        choosingSlotToDelete = false;
+        CancelDeleteConfirmation();
+
+        if (saveTitle != null)
+            saveTitle.text = "Choose a Save";
+
+        if (deleteSaveButton != null)
+            deleteSaveButton.interactable = HasAnySave();
+    }
+
+    private bool HasAnySave()
+    {
+        for (int slot = 1; slot <= SaveSlots.SlotCount; slot++)
+        {
+            if (PlayerProgress.GetSlotSummary(slot).exists)
+                return true;
+        }
+
+        return false;
+    }
+
     [ContextMenu("Clear All Test Saves")]
     private void ClearAllTestSaves()
     {

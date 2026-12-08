@@ -35,7 +35,7 @@ public class ParcelScale : MonoBehaviour
         else
         {
             weightText.text = "Not weighed";
-            costText.text = "Weigh the parcel to calculate postage.";
+            costText.text = "Postage pending";
         }
     }
 

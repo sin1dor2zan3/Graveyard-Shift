@@ -21,6 +21,121 @@ public class ParcelDelivery : MonoBehaviour
     public bool IsPreparingShipment => preparingShipment;
     private bool preparingShipment;
     private Coroutine clearFeedbackRoutine;
+    private bool packingDraftDirty;
+
+    private IEnumerator Start()
+    {
+        if (!ReferencesAssigned() || EndlessRun.IsActive)
+            yield break;
+
+        // Wait for BoxSelection and OrderItemSpawner to finish Start.
+        yield return null;
+
+        PlayerProgress.PackingDraftCheckpoint draft =
+            PlayerProgress.GetCheckpoint()?.packingDraft;
+
+        if (draft != null && draft.HasValidBox &&
+            draft.gifts != null && draft.gifts.Length == itemSpawner.SpawnedItems.Count &&
+            draft.cushioningCells != null)
+        {
+            RestorePackingDraft(draft);
+        }
+
+        packingGrid.LayoutChanged += MarkPackingDraftDirty;
+    }
+
+    private void OnDestroy()
+    {
+        if (packingGrid != null)
+            packingGrid.LayoutChanged -= MarkPackingDraftDirty;
+    }
+
+    private void MarkPackingDraftDirty()
+    {
+        packingDraftDirty = true;
+    }
+
+    private void LateUpdate()
+    {
+        SavePackingDraftIfDirty();
+    }
+
+    private void OnApplicationPause(bool paused)
+    {
+        if (paused)
+            SavePackingDraftIfDirty();
+    }
+
+    public void SavePackingDraftIfDirty()
+    {
+        if (!packingDraftDirty || preparingShipment || EndlessRun.IsActive)
+            return;
+
+        packingDraftDirty = false;
+
+        OrderSession session = OrderSession.Instance;
+        PackingPeanuts peanuts = packingGrid.GetComponent<PackingPeanuts>();
+
+        if (session == null || !session.HasSelectedBox || peanuts == null)
+            return;
+
+        var gifts = new PlayerProgress.PackingGiftCheckpoint[itemSpawner.SpawnedItems.Count];
+
+        for (int i = 0; i < gifts.Length; i++)
+            gifts[i] = itemSpawner.SpawnedItems[i].CapturePackingPlacement();
+
+        var cushioning = new List<Vector2Int>();
+
+        for (int x = 0; x < packingGrid.GridSize; x++)
+        {
+            for (int y = 0; y < packingGrid.GridSize; y++)
+            {
+                var cell = new Vector2Int(x, y);
+
+                if (peanuts.HasCushioning(cell))
+                    cushioning.Add(cell);
+            }
+        }
+
+        ShiftController.Instance?.SavePackingDraft(new PlayerProgress.PackingDraftCheckpoint
+        {
+            boxSize = session.BoxSize,
+            gifts = gifts,
+            cushioningCells = cushioning.ToArray()
+        });
+    }
+
+    private void RestorePackingDraft(PlayerProgress.PackingDraftCheckpoint draft)
+    {
+        BoxSelection boxSelection = GetComponent<BoxSelection>();
+        PackingPeanuts peanuts = packingGrid.GetComponent<PackingPeanuts>();
+
+        if (boxSelection == null || peanuts == null)
+            return;
+
+        boxSelection.RestoreBox(draft.boxSize);
+
+        if (OrderSession.Instance?.BoxSize != draft.boxSize)
+            return;
+
+        for (int i = 0; i < draft.gifts.Length; i++)
+        {
+            if (!itemSpawner.SpawnedItems[i].RestorePackingPlacement(draft.gifts[i]))
+            {
+                ResetParcel();
+                return;
+            }
+        }
+
+        foreach (Vector2Int cell in draft.cushioningCells)
+        {
+            if (!peanuts.RestoreCushioningCell(cell))
+            {
+                ResetParcel();
+                return;
+            }
+        }
+    }
 
     private void Awake()
     {
@@ -85,10 +200,13 @@ public class ParcelDelivery : MonoBehaviour
 
         int packedWeight = 0;
         string issues = "";
-        List<ItemDefinition> damaged = new List<ItemDefinition>();
+        var damaged = new List<ItemDefinition>();
+        var packedItemIndices = new List<int>();
 
-        foreach (DraggableItem item in itemSpawner.SpawnedItems)
+        for (int i = 0; i < itemSpawner.SpawnedItems.Count; i++)
         {
+            DraggableItem item = itemSpawner.SpawnedItems[i];
+
             if (item == null || item.Definition == null)
             {
                 ShowFeedback("A gift reference is missing.");
@@ -103,6 +221,7 @@ public class ParcelDelivery : MonoBehaviour
                 continue;
             }
 
+            packedItemIndices.Add(i);
             packedWeight += definition.weightGrams;
 
             if (definition.isFragile && !peanuts.IsProtected(item))
@@ -160,7 +279,8 @@ public class ParcelDelivery : MonoBehaviour
         foreach (DraggableItem item in itemSpawner.SpawnedItems)
             item.LockForShipment();
 
-        session.RecordPacking(packedWeight, issues, damaged);
+        session.RecordPacking(packedWeight, issues, damaged, packedItemIndices.ToArray());
+        ShiftController.Instance?.SavePackedParcel();
 
         if (damaged.Count > 0)
         {
@@ -171,7 +291,7 @@ public class ParcelDelivery : MonoBehaviour
         }
         else
         {
-            SceneManager.LoadScene("ShippingStation");
+            EnterShippingStation();
         }
     }
 
@@ -196,9 +316,14 @@ public class ParcelDelivery : MonoBehaviour
 
         yield return WaitForReveal(damagedArtworkHold);
 
-        SceneManager.LoadScene("ShippingStation");
+        EnterShippingStation();
     }
-
+    private void EnterShippingStation()
+    {
+        int boxSize = OrderSession.Instance?.BoxSize ?? 0;
+        SceneManager.LoadScene("ShippingStation");
+        GameSFX.Instance?.BoxSetDown(boxSize);
+    }
     private IEnumerator WaitForReveal(float duration)
     {
         float elapsed = 0f;
@@ -236,6 +361,8 @@ public class ParcelDelivery : MonoBehaviour
 
         SetBoxAvailable(session != null && session.HasSelectedBox &&
             packingGrid.isActiveAndEnabled);
+
+        packingGrid.NotifyLayoutChanged();
     }
 
     private bool ReferencesAssigned()

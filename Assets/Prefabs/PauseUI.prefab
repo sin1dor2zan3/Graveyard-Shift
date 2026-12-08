@@ -2291,16 +2291,13 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "PACK THE ORDER\nCheck the customer\u2019s request. Drag gifts into the
-    parcel and use Rotate to turn them.\n\nPROTECT FRAGILE GIFTS\nLeave one cell
-    of space along every edge of fragile gifts. Fill those spaces with peanuts. Box
-    walls and other gifts do not count as protection. Diagonal corners do not need
-    padding.\n\nUSE THE SCOOP\nDrag the scoop into the bin to fill it. Drop it over
-    an empty parcel cell to cushion a nearby 3 \xD7 3 area.\n\nCHECK YOUR WORK\nThe
-    protection icon shows whether a fragile gift is safe. Toggle Grid shows placement
-    guides.\n\nCOMPLETE YOUR SHIFT\nMissing gifts, unmet requests, damaged gifts,
-    and overspending cause failed orders. Complete three deliveries to see your shift
-    results."
+  m_text: "ACCEPT THE PARCEL\nRead the customer\u2019s request, check their budget,
+    and tap Accept Parcel.\n\nPACK THE ORDER\nChoose a box, drag gifts into place,
+    and add cushioning where needed. Tap Prepare Shipment.\n\nWEIGH AND SEAL\nTap
+    Weigh Parcel. Drag the tape gun from the left end of the seam to the right.\n\nPRINT
+    THE LABEL\nTap the monitor. Choose the requested services and match the recipient
+    and street address. Print the label and drag it onto the box.\n\nSEND AND RETURN
+    THE RECEIPT\nTap Send Parcel, then drag the receipt to the customer."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 753167df8f899415ea2fc4a1224c0c36, type: 2}
   m_sharedMaterial: {fileID: -2469084456055300753, guid: 753167df8f899415ea2fc4a1224c0c36, type: 2}
@@ -3440,13 +3437,11 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 'Returning to the main menu will discard
-
-    your current order.
+  m_text: 'In Story Mode, you can continue where you left off.
 
 
-    Do
-    you want to leave?'
+    Leaving Endless
+    Shift ends your current run.'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 753167df8f899415ea2fc4a1224c0c36, type: 2}
   m_sharedMaterial: {fileID: -2469084456055300753, guid: 753167df8f899415ea2fc4a1224c0c36, type: 2}
@@ -5004,11 +4999,30 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "PACK THE GIFTS\nDrag gifts into the box. Select a gift and use Rotate
-    to turn it. \n\nADD CUSHIONING\nDrag the scoop into the peanut bin to fill it.
-    Release the full scoop over an empty parcel space to cushion all remaining gaps.\n\nCHECK
-    CUSTOMERS BUDGET\nBox, peanuts, and postage must fit within the customer\u2019s
-    budget.\n\nPLACEMENT GUIDES\nUse Toggle Grid to show or hide the packing grid."
+  m_text: 'CHOOSE A BOX
+
+    Pick a box that fits the gifts and leaves glimmer for
+    cushioning and postage.
+
+
+    PACK THE GIFTS
+
+    Drag gifts into the box. Select
+    a gift and tap Rotate to turn it.
+
+
+    CUSHION FRAGILE GIFTS
+
+    Drag the scoop
+    through the peanut bin, then over an empty cell to pour. Pad every exposed edge.
+    Diagonal corners can stay empty.
+
+
+    CHECK YOUR WORK
+
+    Review the request
+    and total, then tap Prepare Shipment. To see the grid, turn on Show Packing Grid
+    in Settings.'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 753167df8f899415ea2fc4a1224c0c36, type: 2}
   m_sharedMaterial: {fileID: -2469084456055300753, guid: 753167df8f899415ea2fc4a1224c0c36, type: 2}

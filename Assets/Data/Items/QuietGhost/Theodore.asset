@@ -17,5 +17,23 @@ MonoBehaviour:
   damagedSprite: {fileID: 0}
   width: 2
   height: 2
+  isLShaped: 0
   weightGrams: 400
+  lShapeTopRight: 0
   isFragile: 0
+  damageBurstTint: {r: 1, g: 1, b: 1, a: 1}
+  pickupMoteTint: {r: 0, g: 0, b: 0, a: 0}
+  pinPickupMotesToArtwork: 0
+  playPickupGlint: 0
+  playPlacementRing: 0
+  placementSound: {fileID: 8300000, guid: 71900730741b24c7bb5b4e3c98c034f7, type: 3}
+  packingRoomSound:
+    clip: {fileID: 0}
+    firstDelay: 0.5
+    repeatInterval: 0
+    volume: 0.7
+  shippingRoomSound:
+    clip: {fileID: 0}
+    firstDelay: 0.5
+    repeatInterval: 0
+    volume: 0.7

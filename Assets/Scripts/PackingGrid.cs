@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections;
 
 public class PackingGrid : MonoBehaviour
 {
@@ -8,6 +9,99 @@ public class PackingGrid : MonoBehaviour
 
     public float CellSize => gridSize == 6 ? 5f / 6f : 1f;
     private float WorldSize => gridSize * CellSize;
+    public event System.Action LayoutChanged;
+
+    public void NotifyLayoutChanged()
+    {
+        LayoutChanged?.Invoke();
+    }
+    [SerializeField] private Sprite snapSparkle;
+    public Sprite SnapSparkle => snapSparkle;
+
+    public void PlaySnapPulse(
+        Vector3 position, SpriteRenderer itemRenderer, bool isSealRing = false)
+    {
+        if (snapSparkle == null || !isActiveAndEnabled)
+            return;
+
+        StartCoroutine(AnimateSnapPulse(
+            position, itemRenderer, new Color(1f, 0.88f, 0.62f), false, isSealRing));
+    }
+
+    public void PlayDamageBurst(Vector3 position, SpriteRenderer itemRenderer, Color tint)
+    {
+        if (snapSparkle == null || !isActiveAndEnabled)
+            return;
+
+        StartCoroutine(AnimateSnapPulse(position, itemRenderer, tint, true));
+    }
+    private IEnumerator AnimateSnapPulse(
+        Vector3 position, SpriteRenderer itemRenderer, Color tint,
+        bool isDamage, bool isSealRing = false)
+    {
+        int count = isSealRing ? 12 : 6;
+        float duration = isSealRing ? 0.52f : (isDamage ? 0.48f : 0.38f);
+
+        Vector3 extents = itemRenderer != null
+            ? itemRenderer.bounds.extents
+            : Vector3.one * (0.5f * CellSize);
+
+        float radiusX = Mathf.Max(extents.x, 0.35f * CellSize);
+        float radiusY = Mathf.Max(extents.y, 0.35f * CellSize);
+        float spriteWidth = snapSparkle.bounds.size.x;
+
+        var sparkles = new SpriteRenderer[count];
+        var offsets = new Vector3[count];
+        var sizes = new float[count];
+
+        for (int i = 0; i < count; i++)
+        {
+            float angle = (i * (360f / count) + 15f) * Mathf.Deg2Rad;
+            offsets[i] = new Vector3(
+                Mathf.Cos(angle) * radiusX,
+                Mathf.Sin(angle) * radiusY,
+                0f
+            );
+
+            var sparkleObject = new GameObject("Snap Sparkle");
+            sparkleObject.layer = gameObject.layer;
+            sparkleObject.transform.rotation = Quaternion.Euler(0f, 0f, i * 18f);
+
+            SpriteRenderer sparkle = sparkleObject.AddComponent<SpriteRenderer>();
+            sparkle.sprite = snapSparkle;
+
+            if (itemRenderer != null)
+            {
+                sparkle.sortingLayerID = itemRenderer.sortingLayerID;
+                sparkle.sortingOrder = itemRenderer.sortingOrder + 1;
+            }
+
+            sparkles[i] = sparkle;
+            sizes[i] = (isSealRing ? 0.13f : (i % 2 == 0 ? 0.24f : 0.16f)) * CellSize / spriteWidth; Destroy(sparkleObject, duration + 0.1f);
+        }
+
+        for (float elapsed = 0f; elapsed < duration; elapsed += Time.deltaTime)
+        {
+            float t = elapsed / duration;
+            float spread = isSealRing ? Mathf.SmoothStep(1.10f, 1.55f, t) : (isDamage ? Mathf.Lerp(0.35f, 1.85f, Mathf.Sqrt(t)) : Mathf.SmoothStep(0.85f, 1.5f, t));
+            float pop = Mathf.Lerp(0.55f, 1f, Mathf.Clamp01(t / 0.25f));
+            float alpha = 1f - Mathf.InverseLerp(0.2f, 1f, t);
+
+            for (int i = 0; i < count; i++)
+            {
+                Transform star = sparkles[i].transform;
+                star.position = position + offsets[i] * spread;
+                Vector3 shape = isDamage ? new Vector3(1.1f, 0.35f, 1f) : Vector3.one;
+                star.localScale = shape * (sizes[i] * pop);
+                sparkles[i].color = new Color(tint.r, tint.g, tint.b, alpha);
+            }
+
+            yield return null;
+        }
+
+        foreach (SpriteRenderer sparkle in sparkles)
+            Destroy(sparkle.gameObject);
+    }
 
     public void SetBoxSize(int newSize)
     {
@@ -134,7 +228,31 @@ public class PackingGrid : MonoBehaviour
 
         return true;
     }
+    public bool HasCushioningUnderDrop(DraggableItem item, Vector3 position)
+    {
+        if (!CanPlace(item, position))
+            return false;
 
+        PackingPeanuts peanuts = GetComponent<PackingPeanuts>();
+        if (peanuts == null)
+            return false;
+
+        Vector2Int origin = GetOrigin(item, position);
+
+        for (int x = 0; x < item.Width; x++)
+        {
+            for (int y = 0; y < item.Height; y++)
+            {
+                if (item.OccupiesCell(x, y) &&
+                    peanuts.HasCushioning(origin + new Vector2Int(x, y)))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
     public bool TryPlace(
         DraggableItem item,
         Vector3 dropPosition,
